@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Math Kart Speed Racing</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #0f172a;
+            color: white;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            /* 모바일에서 터치 하이라이트 방지 */
+            -webkit-tap-highlight-color: transparent;
+        }
+        .overlay {
+            position: fixed; /* absolute 대신 fixed를 사용하여 모바일 키보드 대응 */
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(12px);
+            z-index: 10;
+            padding: 20px;
+        }
+        .hidden { display: none !important; }
+        /* 입력창 포커스 시 깜빡임 방지 */
+        input:focus { outline: none; }
+    </style>
+</head>
+<body class="h-screen w-screen relative">
+
+    <div id="main-menu" class="overlay">
+        <h1 class="text-5xl md:text-6xl font-black mb-12 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500 text-center">MATH KART</h1>
+        <div class="flex flex-col gap-4 w-full max-w-xs">
+            <button onclick="showDifficulty()" class="py-4 bg-blue-600 hover:bg-blue-700 rounded-xl font-bold transition-all active:scale-95">게임 시작</button>
+            <button onclick="showGradeInfo()" class="py-4 bg-slate-700 hover:bg-slate-600 rounded-xl font-bold transition-all active:scale-95">등급 기준 확인</button>
+        </div>
+    </div>
+
+    <div id="grade-info-menu" class="overlay hidden">
+        <h2 class="text-2xl font-bold mb-6 text-yellow-400">등급 기준표</h2>
+        <div class="grid grid-cols-1 gap-3 w-full max-w-sm text-left bg-slate-800 p-4 rounded-2xl border border-slate-700">
+            <div><h3 class="font-bold text-green-400 text-sm">쉬움:</h3><p class="text-xs">S: 20+, A: 15+, B: 10+</p></div>
+            <div><h3 class="font-bold text-blue-400 text-sm">보통:</h3><p class="text-xs">S: 15+, A: 10+, B: 5+</p></div>
+            <div><h3 class="font-bold text-orange-400 text-sm">어려움:</h3><p class="text-xs">S: 10+, A: 7+, B: 4+</p></div>
+            <div><h3 class="font-bold text-red-400 text-sm">마스터:</h3><p class="text-xs">S: 8+, A: 5+, B: 2+</p></div>
+            <div class="text-purple-400 font-bold border-t border-slate-700 pt-2"><h3 class="font-bold text-sm">????????:</h3><p class="text-xs">S: 6+, A: 4+, B: 1+</p></div>
+        </div>
+        <button onclick="hideGradeInfo()" class="mt-6 px-8 py-3 bg-slate-600 rounded-xl font-bold hover:bg-slate-500 active:scale-95">돌아가기</button>
+    </div>
+
+    <div id="difficulty-menu" class="overlay hidden">
+        <h2 class="text-3xl font-bold mb-8">난이도 선택</h2>
+        <div class="grid grid-cols-2 gap-3 w-full max-w-xs">
+            <button onclick="startGame('쉬움')" class="p-4 bg-green-600 hover:bg-green-500 rounded-xl font-bold transition-all active:scale-95">쉬움</button>
+            <button onclick="startGame('보통')" class="p-4 bg-blue-600 hover:bg-blue-500 rounded-xl font-bold transition-all active:scale-95">보통</button>
+            <button onclick="startGame('어려움')" class="p-4 bg-orange-600 hover:bg-orange-500 rounded-xl font-bold transition-all active:scale-95">어려움</button>
+            <button onclick="startGame('마스터')" class="p-4 bg-red-600 hover:bg-red-500 rounded-xl font-bold transition-all active:scale-95">마스터</button>
+            <button id="grand-master-btn" onclick="startGame('마스터+')" class="col-span-2 p-4 bg-purple-600 hover:bg-purple-500 rounded-xl font-bold transition-all active:scale-95 hidden">메스 그랜드 마스터</button>
+        </div>
+        <button onclick="backToMain()" class="mt-6 text-slate-400 underline active:text-white">돌아가기</button>
+    </div>
+
+    <div id="game-ui" class="overlay hidden">
+        <div class="absolute top-4 left-0 w-full flex justify-between px-6">
+            <div class="bg-black/40 px-3 py-1 rounded-full backdrop-blur-md text-sm">
+                난이도: <span id="current-level" class="font-bold text-blue-400"></span>
+            </div>
+            <div class="bg-red-500/20 px-3 py-1 rounded-full backdrop-blur-md border border-red-500/50 text-sm">
+                <span id="timer" class="font-mono font-bold text-red-400">120</span>s
+            </div>
+        </div>
+        <div class="bg-slate-800 p-6 rounded-3xl w-full max-w-sm shadow-2xl border border-slate-700">
+            <h3 class="text-xs uppercase tracking-widest text-slate-400 mb-2">수학 문제</h3>
+            <p id="math-problem" class="text-xl font-mono mb-6 text-center text-white">문제 로딩중...</p>
+            <input type="number" id="answer-input" placeholder="정답 입력" 
+                class="w-full bg-slate-900 border border-slate-600 p-3 rounded-xl text-lg text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
+                onkeypress="if(event.key==='Enter') handleAnswer()">
+        </div>
+    </div>
+
+    <div id="result-ui" class="overlay hidden">
+        <h2 class="text-xl text-slate-400 mb-2">게임 종료</h2>
+        <div class="text-6xl font-black mb-4" id="final-score">0</div>
+        <p class="text-lg mb-8">등급: <span id="grade-text" class="text-yellow-400 font-bold text-3xl">C</span></p>
+        <button onclick="location.reload()" class="px-8 py-3 bg-blue-600 rounded-xl font-bold hover:bg-blue-500 active:scale-95">메인으로</button>
+    </div>
+
+    <script>
+        let currentLevel = '쉬움';
+        let correctAnswer = 0;
+        let score = 0;
+        let timeLeft = 120;
+        let timerInterval;
+        let grandMasterTimer;
+
+        function showDifficulty() {
+            document.getElementById('main-menu').classList.add('hidden');
+            document.getElementById('difficulty-menu').classList.remove('hidden');
+            grandMasterTimer = setTimeout(() => {
+                document.getElementById('grand-master-btn').classList.remove('hidden');
+            }, 30000);
+        }
+
+        function showGradeInfo() {
+            document.getElementById('main-menu').classList.add('hidden');
+            document.getElementById('grade-info-menu').classList.remove('hidden');
+        }
+
+        function hideGradeInfo() {
+            document.getElementById('grade-info-menu').classList.add('hidden');
+            document.getElementById('main-menu').classList.remove('hidden');
+        }
+
+        function backToMain() {
+            clearTimeout(grandMasterTimer);
+            document.getElementById('grand-master-btn').classList.add('hidden');
+            document.getElementById('difficulty-menu').classList.add('hidden');
+            document.getElementById('main-menu').classList.remove('hidden');
+        }
+
+        function startGame(level) {
+            clearTimeout(grandMasterTimer);
+            document.getElementById('difficulty-menu').classList.add('hidden');
+            document.getElementById('game-ui').classList.remove('hidden');
+            currentLevel = level;
+            document.getElementById('current-level').innerText = level;
+            score = 0;
+            timeLeft = 120;
+            generateNewProblem();
+            startTimer();
+        }
+
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                document.getElementById('timer').innerText = timeLeft;
+                if (timeLeft <= 0) endGame();
+            }, 1000);
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            document.getElementById('game-ui').classList.add('hidden');
+            document.getElementById('result-ui').classList.remove('hidden');
+            document.getElementById('final-score').innerText = score + " 문제";
+            
+            let grade = 'C';
+            if (currentLevel === '쉬움') {
+                if (score >= 20) grade = 'S'; else if (score >= 15) grade = 'A'; else if (score >= 10) grade = 'B';
+            } else if (currentLevel === '보통') {
+                if (score >= 15) grade = 'S'; else if (score >= 10) grade = 'A'; else if (score >= 5) grade = 'B';
+            } else if (currentLevel === '어려움') {
+                if (score >= 10) grade = 'S'; else if (score >= 7) grade = 'A'; else if (score >= 4) grade = 'B';
+            } else if (currentLevel === '마스터') {
+                if (score >= 8) grade = 'S'; else if (score >= 5) grade = 'A'; else if (score >= 2) grade = 'B';
+            } else { // 마스터+
+                if (score >= 6) grade = 'S'; else if (score >= 4) grade = 'A'; else if (score >= 1) grade = 'B';
+            }
+            document.getElementById('grade-text').innerText = grade;
+        }
+
+        function generateNewProblem() {
+            const probEl = document.getElementById('math-problem');
+            const inputEl = document.getElementById('answer-input');
+            inputEl.value = '';
+            inputEl.focus();
+            
+            let problemText = "";
+            if (currentLevel === '쉬움') {
+                const a = Math.floor(Math.random() * 20) - 10;
+                const b = Math.floor(Math.random() * 20) - 10;
+                problemText = `${a} + (${b}) = ?`;
+                correctAnswer = a + b;
+            } else if (currentLevel === '보통') {
+                const a = Math.floor(Math.random() * 20) - 10;
+                const b = Math.floor(Math.random() * 20) - 10;
+                const op = Math.random() > 0.5 ? '+' : '-';
+                problemText = `${a} ${op} (${b}) = ?`;
+                correctAnswer = op === '+' ? a + b : a - b;
+            } else if (currentLevel === '어려움') {
+                const a = Math.floor(Math.random() * 5) + 1;
+                const b = Math.floor(Math.random() * 10) - 5;
+                const c = Math.floor(Math.random() * 5) + 1;
+                const d = Math.floor(Math.random() * 10) - 5;
+                problemText = `(${a}x + ${b}) + (${c}x + ${d}) = ? (x=1)`;
+                correctAnswer = (a * 1 + b) + (c * 1 + d);
+            } else if (currentLevel === '마스터') {
+                if (Math.random() > 0.5) {
+                    problemText = "36의 소인수분해는 2^a * 3^b. a+b는?";
+                    correctAnswer = 4;
+                } else {
+                    const a = Math.floor(Math.random() * 5) + 1;
+                    const b = Math.floor(Math.random() * 10) + 1;
+                    problemText = `${a}x + ${b} = ${a + b}. x는?`;
+                    correctAnswer = 1;
+                }
+            } else { // 마스터+
+                const p = Math.floor(Math.random() * 5) + 1;
+                const q = Math.floor(Math.random() * 5) + 2;
+                problemText = `x² - ${p+q}x + ${p*q} = 0 의 큰 근?`;
+                correctAnswer = Math.max(p, q);
+            }
+            probEl.innerText = problemText;
+        }
+
+        function handleAnswer() {
+            const val = parseInt(document.getElementById('answer-input').value);
+            if (!isNaN(val) && val === correctAnswer) {
+                score++;
+                generateNewProblem();
+            } else {
+                document.getElementById('answer-input').classList.add('border-red-500');
+                setTimeout(() => document.getElementById('answer-input').classList.remove('border-red-500'), 300);
+            }
+        }
+    </script>
+</body>
+</html>
